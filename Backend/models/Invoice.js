@@ -3,7 +3,9 @@ const mongoose = require('mongoose');
 const lineItemSchema = mongoose.Schema({
   itemId: { type: mongoose.Schema.Types.ObjectId, ref: 'Item' },
   name: { type: String, required: true },
-  price: { type: Number, required: true },
+  price: { type: Number, required: true },      // effective price (base + variant addition)
+  baseItemPrice: { type: Number, default: 0 },  // original item base price
+  variantName: { type: String, default: '' },   // selected variant name
   quantity: { type: Number, required: true, default: 1 },
   gst: { type: Number, default: 18 },
   discount: { type: Number, default: 0 },

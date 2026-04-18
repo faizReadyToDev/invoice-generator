@@ -27,7 +27,9 @@ export function calcRowTotals(row) {
 const EMPTY_ROW = {
   itemId: '',
   name: '',
-  price: 0,
+  price: 0,           // effective price (base + variant addition)
+  baseItemPrice: 0,   // original item base price
+  variantName: '',    // selected variant label
   quantity: 1,
   gst: 18,
   discount: 0,
@@ -76,8 +78,38 @@ export default function LineItems({ lineItems, onChange }) {
     if (!item) return;
     const updated = lineItems.map((row, i) =>
       i === index
-        ? { ...row, itemId: item._id, name: item.name, price: item.price }
+        ? {
+            ...row,
+            itemId: item._id,
+            name: item.name,
+            price: item.price,
+            baseItemPrice: item.price,
+            variantName: '',   // reset variant on item change
+          }
         : row
+    );
+    onChange(updated);
+  };
+
+  const selectVariant = (index, variantName) => {
+    const row = lineItems[index];
+    const item = catalog.find((c) => c._id === row.itemId);
+    if (!item) return;
+
+    if (variantName === '__none__') {
+      // Reset to base price
+      const updated = lineItems.map((r, i) =>
+        i === index ? { ...r, variantName: '', price: item.price } : r
+      );
+      onChange(updated);
+      return;
+    }
+
+    const variant = item.variants?.find((v) => v.name === variantName);
+    if (!variant) return;
+    const effectivePrice = (parseFloat(item.price) || 0) + (parseFloat(variant.priceAddition) || 0);
+    const updated = lineItems.map((r, i) =>
+      i === index ? { ...r, variantName: variant.name, price: effectivePrice } : r
     );
     onChange(updated);
   };
@@ -116,7 +148,7 @@ export default function LineItems({ lineItems, onChange }) {
               </Button>
             </div>
 
-            {/* Item Selector */}
+            {/* Item Selector + Variant */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs text-muted-foreground">Item</Label>
@@ -131,12 +163,47 @@ export default function LineItems({ lineItems, onChange }) {
                   <SelectContent>
                     {catalog.map((item) => (
                       <SelectItem key={item._id} value={item._id}>
-                        {item.name} — ₹{parseFloat(item.price).toFixed(2)}
+                        {item.name} — Rs.{parseFloat(item.price).toFixed(2)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
+
+              {/* Variant selector — only shown if selected item has variants */}
+              {(() => {
+                const selectedItem = catalog.find((c) => c._id === row.itemId);
+                const variants = selectedItem?.variants?.filter((v) => v.name);
+                if (!variants || variants.length === 0) return null;
+                return (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">
+                      Variant
+                      {row.variantName && (
+                        <span className="ml-1 text-green-600 font-medium">
+                          (+Rs.{(parseFloat(row.price) - parseFloat(row.baseItemPrice)).toFixed(2)})
+                        </span>
+                      )}
+                    </Label>
+                    <Select
+                      value={row.variantName || '__none__'}
+                      onValueChange={(val) => selectVariant(index, val)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="No variant" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">No variant (base price)</SelectItem>
+                        {variants.map((v) => (
+                          <SelectItem key={v.name} value={v.name}>
+                            {v.name} {v.priceAddition > 0 ? `(+Rs.${parseFloat(v.priceAddition).toFixed(2)})` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                );
+              })()}
 
               {/* Quantity */}
               <div className="space-y-1">
@@ -209,11 +276,17 @@ export default function LineItems({ lineItems, onChange }) {
 
             {/* Row Totals */}
             <div className="flex flex-wrap gap-3 text-sm pt-1 border-t">
-              <span className="text-muted-foreground">Base: <strong>₹{base.toFixed(2)}</strong></span>
-              <span className="text-orange-500">Discount: <strong>-₹{discountAmt.toFixed(2)}</strong></span>
-              <span className="text-blue-500">GST: <strong>+₹{gstAmt.toFixed(2)}</strong></span>
+              <span className="text-muted-foreground">
+                Unit Price: <strong>Rs.{parseFloat(row.price || 0).toFixed(2)}</strong>
+                {row.variantName && (
+                  <span className="ml-1 text-xs text-purple-500">({row.variantName})</span>
+                )}
+              </span>
+              <span className="text-muted-foreground">Base: <strong>Rs.{base.toFixed(2)}</strong></span>
+              <span className="text-orange-500">Discount: <strong>-Rs.{discountAmt.toFixed(2)}</strong></span>
+              <span className="text-blue-500">GST: <strong>+Rs.{gstAmt.toFixed(2)}</strong></span>
               <span className="ml-auto font-semibold text-green-600">
-                Row Total: ₹{rowTotal.toFixed(2)}
+                Row Total: Rs.{rowTotal.toFixed(2)}
               </span>
             </div>
           </div>

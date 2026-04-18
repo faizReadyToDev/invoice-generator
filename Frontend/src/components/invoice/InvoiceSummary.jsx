@@ -24,8 +24,7 @@ export default function InvoiceSummary({ lineItems }) {
     <div className={`flex justify-between items-center text-sm ${className}`}>
       <span className={bold ? 'font-semibold' : 'text-muted-foreground'}>{label}</span>
       <span className={bold ? 'font-bold text-base' : ''}>
-        <IndianRupee className="inline w-3.5 h-3.5 mb-0.5" />
-        {value.toFixed(2)}
+        Rs.{value.toFixed(2)}
       </span>
     </div>
   );
